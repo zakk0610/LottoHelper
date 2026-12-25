@@ -15,8 +15,8 @@
 
 ## 專案檔案結構
 
-- `poc/` — **Phase 0 手機掃碼驗證原型（Android PWA）**
-  - `poc/index.html`：支援 Android Chrome 原生 Google ML Kit (`BarcodeDetector`) 掃碼與外接 USB-C / 藍牙掃描座 (HID)
+- `poc/` — **Phase 0 手機掃條碼驗證原型（Android PWA）**
+  - `poc/index.html`：支援 Android Chrome 原生 Google ML Kit (`BarcodeDetector`) 掃條碼與外接 USB-C／藍牙掃描座 (HID)
   - `poc/manifest.json`：PWA 主畫面安裝設定
   - `poc/serve_https.py`：本機 Wi-Fi HTTPS 測試伺服器
 - `PROPOSAL.md` — 完整專案企劃提案書

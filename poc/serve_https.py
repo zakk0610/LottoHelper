@@ -59,7 +59,7 @@ def main() -> None:
     httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
 
     print("=" * 56)
-    print("🚀 LottoHelper Phase 0 掃碼實測伺服器已啟動！")
+    print("🚀 LottoHelper Phase 0 掃條碼實測伺服器已啟動！")
     print(f"📱 請用 Android 手機 Chrome（連同一個 Wi-Fi）開啟：")
     print(f"   https://{ip}:{PORT}")
     print("ℹ️  首次開啟看到「連線不是私人連線」時：")
