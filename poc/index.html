@@ -158,23 +158,49 @@
       color: #e2e8f0;
     }
     .flash-banner {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      padding: 10px 12px;
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      width: calc(100% - 24px);
+      max-width: 576px;
+      padding: 11px 14px;
       border-radius: 10px;
       font-weight: 700;
       font-size: 14px;
       text-align: center;
+      z-index: 45;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       opacity: 0;
-      transform: translateY(-6px);
+      transform: translate(-50%, -8px);
       transition: all 0.2s ease;
       pointer-events: none;
     }
-    .flash-banner.show { opacity: 1; transform: translateY(0); }
-    .flash-banner.ok { background: rgba(22, 163, 74, 0.95); color: #fff; }
-    .flash-banner.dup { background: rgba(220, 38, 38, 0.95); color: #fff; }
+    .flash-banner.show { opacity: 1; transform: translate(-50%, 0); }
+    .flash-banner.ok { background: rgba(22, 163, 74, 0.96); color: #fff; }
+    .flash-banner.dup { background: rgba(220, 38, 38, 0.96); color: #fff; }
+
+    /* Denomination Subtotal Bar */
+    .denom-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .denom-bar.has-items { display: flex; }
+    .denom-chip {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+    .denom-chip strong { color: var(--accent); margin-left: 3px; }
+    .denom-chip.unset strong { color: #fde047; }
 
     .scanner-controls {
       display: flex;
@@ -405,10 +431,19 @@
 <body>
   <header>
     <div class="brand">Lotto<span>Helper</span> 實測版</div>
-    <div id="engineBadge" class="engine-badge">偵測引擎中...</div>
+    <div id="engineBadge" class="engine-badge">偵測引擎中⋯⋯</div>
   </header>
 
+  <div id="flashBanner" class="flash-banner"></div>
+
   <main>
+    <div id="lineNotice" class="notice error" style="display:none;">
+      偵測到你正在 LINE 內建瀏覽器中開啟，相機權限可能會被封鎖。請點右下角／右上角「⋯」選擇「以預設瀏覽器開啟（Chrome／Safari）」。
+      <div style="margin-top:8px;">
+        <button class="btn" style="padding:7px 10px;" onclick="copyExternalUrl()">複製外部瀏覽器連結</button>
+      </div>
+    </div>
+
     <div id="httpsNotice" class="notice error" style="display:none;">
       ⚠️ 目前不是 HTTPS 安全連線，Android 瀏覽器可能會封鎖相機權限。請使用 <code>https://</code> 網址開啟此頁面。
     </div>
@@ -439,6 +474,9 @@
       </button>
     </section>
 
+    <!-- Per-denomination Subtotal -->
+    <section id="denomBar" class="denom-bar"></section>
+
     <!-- Mode Switch -->
     <div class="tabs">
       <button id="tabCamera" class="tab-btn active" onclick="switchMode('camera')">📷 手機鏡頭掃條碼</button>
@@ -456,12 +494,11 @@
             </div>
             <div class="guide-hint">對準刮刮樂「背面長條碼」或「正面右下小條碼」</div>
           </div>
-          <div id="flashBanner" class="flash-banner"></div>
         </div>
         <div class="scanner-controls">
           <button id="btnStartCam" class="btn primary" onclick="toggleCamera()">▶ 啟動鏡頭掃描</button>
           <button id="btnTorch" class="btn" onclick="toggleTorch()" disabled>🔦 補光燈</button>
-          <button id="btnVoice" class="btn active-toggle" onclick="toggleVoice()">🔊 語音: 開</button>
+          <button id="btnVoice" class="btn active-toggle" onclick="toggleVoice()">🔊 語音：開</button>
         </div>
       </div>
 
@@ -469,7 +506,7 @@
         <div class="notice">
           接上 <strong>USB-C (OTG) 或藍牙掃描座／掃描槍</strong> 後，點一下下方輸入框，直接將刮刮樂背面刷過掃描機即可自動記帳！
         </div>
-        <input id="hidInput" class="hid-input" type="text" inputmode="none" placeholder="等待掃描座輸入 (條碼 + Enter)..." autocomplete="off" />
+        <input id="hidInput" class="hid-input" type="text" inputmode="none" placeholder="等待掃描座輸入（條碼＋Enter）⋯⋯" autocomplete="off" />
         <div style="display:flex; gap:8px;">
           <button class="btn" onclick="focusHid()">🎯 鎖定掃描焦點</button>
           <button class="btn" onclick="manualTestScan()">🧪 手動輸入模擬</button>
@@ -485,9 +522,9 @@
       </div>
       <div id="lastRaw" class="raw-box">尚未掃描任何條碼</div>
       <div id="lastMeta" class="meta-pills">
-        <span class="pill">格式: --</span>
-        <span class="pill">長度: --</span>
-        <span class="pill">推測遊戲代號: --</span>
+        <span class="pill">格式：--</span>
+        <span class="pill">長度：--</span>
+        <span class="pill">遊戲開頭編號：--</span>
       </div>
     </section>
 
@@ -515,11 +552,11 @@
     <div class="modal">
       <h3>設定這款刮刮樂的面額</h3>
       <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
-        遊戲前綴代號：<strong id="modalGameCode" style="color:var(--accent);"></strong><br/>
+        遊戲開頭編號：<strong id="modalGameCode" style="color:var(--accent);"></strong><br/>
         原始條碼：<span id="modalRawSample" style="font-family:monospace;"></span>
       </div>
       <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
-        <span style="font-size:12px; color:var(--muted);">前綴取碼長度：</span>
+        <span style="font-size:12px; color:var(--muted);">編號取碼長度：</span>
         <button class="del-btn" onclick="changePrefixLen(3)">取前 3 碼</button>
         <button class="del-btn" onclick="changePrefixLen(4)">取前 4 碼</button>
       </div>
@@ -541,7 +578,7 @@
     <div class="modal">
       <h3>記錄中獎彩券折抵金額</h3>
       <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-        客人用中獎刮刮樂直接抵買新票時，記在這裡抽屜現金才會 100% 準！
+        客人用中獎刮刮樂抵買新票時，記在這裡抽屜現金才對得上。
       </div>
       <div class="price-grid">
         <button class="price-choice" onclick="addOffset(100)">+$100</button>
@@ -600,7 +637,36 @@
       } catch (_) {}
     }
 
+    function checkLineBrowser() {
+      if (!/Line\//i.test(navigator.userAgent)) return;
+      const url = new URL(location.href);
+      if (url.searchParams.get('openExternalBrowser') !== '1') {
+        url.searchParams.set('openExternalBrowser', '1');
+        location.replace(url.toString());
+        return;
+      }
+      document.getElementById('lineNotice').style.display = 'block';
+    }
+
+    async function copyExternalUrl() {
+      const url = new URL(location.href);
+      url.searchParams.delete('openExternalBrowser');
+      const cleanUrl = url.toString();
+      try {
+        await navigator.clipboard.writeText(cleanUrl);
+        alert('已複製網址，請貼到 Chrome 或 Safari 開啟。');
+      } catch (_) {
+        prompt('請手動複製網址並貼到 Chrome 或 Safari 開啟：', cleanUrl);
+      }
+    }
+
+    function isModalOpen() {
+      return document.getElementById('priceModal').classList.contains('open') ||
+             document.getElementById('offsetModal').classList.contains('open');
+    }
+
     async function initEngine() {
+      checkLineBrowser();
       if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
         document.getElementById('httpsNotice').style.display = 'block';
       }
@@ -621,7 +687,7 @@
       }
 
       // Fallback: load ZXing UMD dynamically
-      badge.textContent = '載入備援引擎...';
+      badge.textContent = '載入備援引擎⋯⋯';
       badge.classList.add('warn');
       try {
         await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
@@ -651,10 +717,17 @@
     }
 
     // ====== Sound & Speech ======
-    function playBeep(type = 'ok') {
+    function unlockAudio() {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (_) {}
+    }
+
+    function playBeep(type = 'ok') {
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.connect(gain);
@@ -700,6 +773,7 @@
     }
 
     async function startCamera() {
+      unlockAudio();
       const btn = document.getElementById('btnStartCam');
       if (engineType === 'none') {
         alert('此瀏覽器不支援相機條碼解析，請改用 Android Chrome 或外接掃描座模式。');
@@ -707,7 +781,7 @@
       }
       try {
         btn.disabled = true;
-        btn.textContent = '啟動鏡頭中...';
+        btn.textContent = '啟動鏡頭中⋯⋯';
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
@@ -780,7 +854,7 @@
     async function scanLoopNative() {
       const video = document.getElementById('cameraVideo');
       while (scanning) {
-        if (video.readyState >= 2) {
+        if (!isModalOpen() && video.readyState >= 2) {
           try {
             const results = await detector.detect(video);
             if (results && results.length > 0) {
@@ -796,7 +870,7 @@
     function scanLoopZxing(video) {
       if (!zxingReader) return;
       zxingReader.decodeFromVideoElementContinuously(video, (result, err) => {
-        if (!scanning) return;
+        if (!scanning || isModalOpen()) return;
         if (result) {
           const fmt = result.getBarcodeFormat ? String(result.getBarcodeFormat()) : 'zxing';
           handleBarcode(result.getText(), fmt, 'camera');
@@ -806,6 +880,7 @@
 
     // ====== HID Mode ======
     function switchMode(newMode) {
+      unlockAudio();
       mode = newMode;
       document.getElementById('tabCamera').classList.toggle('active', mode === 'camera');
       document.getElementById('tabHid').classList.toggle('active', mode === 'hid');
@@ -818,6 +893,7 @@
     }
 
     function focusHid() {
+      unlockAudio();
       const input = document.getElementById('hidInput');
       input.focus();
     }
@@ -971,7 +1047,7 @@
     }
     function updateVoiceBtn() {
       const btn = document.getElementById('btnVoice');
-      btn.textContent = state.voiceEnabled ? '🔊 語音: 開' : '🔇 語音: 關';
+      btn.textContent = state.voiceEnabled ? '🔊 語音：開' : '🔇 語音：關';
       btn.classList.toggle('active-toggle', state.voiceEnabled);
     }
 
@@ -1007,6 +1083,29 @@
       document.getElementById('statOffset').textContent = `$${(state.prizeOffset || 0).toLocaleString()}`;
       document.getElementById('statCash').textContent = `$${net.toLocaleString()}`;
 
+      // Per-denomination subtotal chips
+      const denomBar = document.getElementById('denomBar');
+      if (count > 0) {
+        const grouped = {};
+        state.scans.forEach(s => {
+          const key = s.price > 0 ? s.price : 0;
+          grouped[key] = (grouped[key] || 0) + 1;
+        });
+        const keys = Object.keys(grouped).map(Number).sort((a, b) => {
+          if (a === 0) return 1;
+          if (b === 0) return -1;
+          return a - b;
+        });
+        denomBar.innerHTML = keys.map(p => p > 0
+          ? `<span class="denom-chip">$${p.toLocaleString()}<strong>× ${grouped[p]}</strong></span>`
+          : `<span class="denom-chip unset">未設面額<strong>× ${grouped[p]}</strong></span>`
+        ).join('');
+        denomBar.classList.add('has-items');
+      } else {
+        denomBar.innerHTML = '';
+        denomBar.classList.remove('has-items');
+      }
+
       // Average continuous scan interval
       const intervals = state.scans.map(s => s.intervalMs).filter(v => typeof v === 'number' && v > 0);
       if (intervals.length > 0) {
@@ -1022,18 +1121,18 @@
         document.getElementById('lastTime').textContent = formatTime(latest.ts);
         document.getElementById('lastRaw').textContent = latest.raw;
         document.getElementById('lastMeta').innerHTML = `
-          <span class="pill">格式: ${latest.format}</span>
-          <span class="pill">長度: ${latest.length} 碼</span>
-          <span class="pill">前綴代號: ${latest.gameCode}</span>
-          <span class="pill">來源: ${latest.source === 'hid' ? '外接掃描座' : '手機鏡頭'}</span>
+          <span class="pill">格式：${latest.format}</span>
+          <span class="pill">長度：${latest.length} 碼</span>
+          <span class="pill">開頭編號：${latest.gameCode}</span>
+          <span class="pill">來源：${latest.source === 'hid' ? '外接掃描座' : '手機鏡頭'}</span>
         `;
       } else {
         document.getElementById('lastTime').textContent = '尚無紀錄';
         document.getElementById('lastRaw').textContent = '尚未掃描任何條碼';
         document.getElementById('lastMeta').innerHTML = `
-          <span class="pill">格式: --</span>
-          <span class="pill">長度: --</span>
-          <span class="pill">推測遊戲代號: --</span>
+          <span class="pill">格式：--</span>
+          <span class="pill">長度：--</span>
+          <span class="pill">遊戲開頭編號：--</span>
         `;
       }
 
@@ -1079,7 +1178,7 @@
       const text = lines.join('\n');
       try {
         await navigator.clipboard.writeText(text);
-        alert('✅ 已複製實掃報告！可以直接貼回對話給我分析編碼規則。');
+        alert('已複製實掃報告，可直接貼上分享或分析。');
       } catch (_) {
         prompt('請手動全選複製以下實掃報告：', text);
       }
@@ -1087,7 +1186,7 @@
 
     function exportCsv() {
       if (!state.scans.length) { alert('尚無紀錄可匯出'); return; }
-      const header = '\uFEFF時間,來源,條碼格式,長度,原始條碼,遊戲前綴,品名,面額\n';
+      const header = '\uFEFF時間,來源,條碼格式,長度,原始條碼,遊戲開頭編號,品名,面額\n';
       const rows = state.scans.map(s =>
         `${formatTime(s.ts)},${s.source},${s.format},${s.length},"${s.raw}","${s.gameCode}","${state.games[s.gameCode]?.name || ''}",${s.price || 0}`
       ).join('\n');
