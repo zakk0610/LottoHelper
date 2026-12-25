@@ -1,0 +1,11 @@
+{
+  "name": "LottoHelper 刮刮樂掃碼實測",
+  "short_name": "刮刮樂實測",
+  "description": "台灣彩券行刮刮樂條碼掃描與點帳驗證原型 (Phase 0 PoC)",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "zh-Hant"
+}

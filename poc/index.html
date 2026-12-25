@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>LottoHelper 刮刮樂掃碼實測 (Phase 0)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand { font-weight: 800; font-size: 16px; letter-spacing: 0.3px; }
+    .brand span { color: var(--accent); }
+    .engine-badge {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #172554;
+      color: #93c5fd;
+      border: 1px solid #1d4ed8;
+      white-space: nowrap;
+    }
+    .engine-badge.warn {
+      background: #451a03;
+      color: #fcd34d;
+      border-color: #b45309;
+    }
+    main { max-width: 600px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 20px; font-weight: 800; }
+    .stat-value.cash { color: var(--green); }
+    .stat-value.count { color: var(--accent); }
+    .stat-value.speed { color: var(--blue); font-size: 16px; line-height: 24px; }
+
+    /* Mode Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    /* Scanner Box */
+    .scanner-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #020617;
+      overflow: hidden;
+    }
+    video#cameraVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .guide-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .guide-box {
+      width: 86%;
+      height: 36%;
+      border: 2px solid rgba(245, 158, 11, 0.9);
+      border-radius: 10px;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.45);
+      position: relative;
+    }
+    .guide-line {
+      position: absolute;
+      left: 4%;
+      right: 4%;
+      top: 50%;
+      height: 2px;
+      background: rgba(239, 68, 68, 0.85);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+    }
+    .guide-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #e2e8f0;
+    }
+    .flash-banner {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+    }
+    .flash-banner.show { opacity: 1; transform: translateY(0); }
+    .flash-banner.ok { background: rgba(22, 163, 74, 0.95); color: #fff; }
+    .flash-banner.dup { background: rgba(220, 38, 38, 0.95); color: #fff; }
+
+    .scanner-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+    }
+    button.btn {
+      flex: 1;
+      min-width: 96px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.btn.primary { background: var(--green); color: #052e16; border-color: #16a34a; }
+    button.btn.danger { background: #7f1d1d; color: #fecaca; border-color: #991b1b; }
+    button.btn.active-toggle { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* HID Scanner Panel */
+    .hid-panel { padding: 14px; display: none; flex-direction: column; gap: 10px; }
+    .hid-panel.active { display: flex; }
+    .hid-input {
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: 2px solid var(--accent);
+      background: #020617;
+      color: #fff;
+      font-size: 18px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      outline: none;
+    }
+
+    /* Offset Row */
+    .offset-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .offset-info { font-size: 13px; color: var(--muted); }
+    .offset-info strong { color: #fca5a5; font-size: 15px; }
+
+    /* Last Scan Diagnostic Card */
+    .diag-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 8px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .raw-box {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 15px;
+      word-break: break-all;
+      color: #fde047;
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--card-2);
+      color: #cbd5e1;
+    }
+
+    /* List */
+    .list-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .scan-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .scan-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .scan-item-left { min-width: 0; }
+    .scan-raw {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      word-break: break-all;
+    }
+    .scan-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .scan-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .price-tag {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--green);
+      background: #052e16;
+      border: 1px solid #15803d;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .price-tag.unset { color: #fde047; background: #422006; border-color: #a16207; }
+    .del-btn {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Bottom Action Bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      gap: 8px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .modal h3 { margin: 0 0 8px 0; font-size: 16px; }
+    .price-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .price-choice {
+      padding: 14px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .price-choice:active { background: var(--accent); color: #0f172a; }
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #020617;
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .notice {
+      background: #172554;
+      border: 1px solid #1d4ed8;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #bfdbfe;
+    }
+    .notice.error {
+      background: #450a0a;
+      border-color: #991b1b;
+      color: #fecaca;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Lotto<span>Helper</span> 實測版</div>
+    <div id="engineBadge" class="engine-badge">偵測引擎中...</div>
+  </header>
+
+  <main>
+    <div id="httpsNotice" class="notice error" style="display:none;">
+      ⚠️ 目前不是 HTTPS 安全連線，Android 瀏覽器可能會封鎖相機權限。請使用 <code>https://</code> 網址開啟此頁面。
+    </div>
+
+    <!-- Summary -->
+    <section class="summary-grid">
+      <div class="stat-card">
+        <div class="stat-label">今日實掃張數</div>
+        <div id="statCount" class="stat-value count">0 張</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">應收現金試算</div>
+        <div id="statCash" class="stat-value cash">$0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">連掃平均速度</div>
+        <div id="statSpeed" class="stat-value speed">--</div>
+      </div>
+    </section>
+
+    <!-- Prize Offset -->
+    <section class="offset-bar">
+      <div class="offset-info">
+        銷售總額 <span id="statGross">$0</span> － 中獎折抵 <strong id="statOffset">$0</strong>
+      </div>
+      <button class="btn" style="flex:0 0 auto; min-width:auto; padding:8px 12px;" onclick="openOffsetModal()">
+        ＋ 記兌獎折抵
+      </button>
+    </section>
+
+    <!-- Mode Switch -->
+    <div class="tabs">
+      <button id="tabCamera" class="tab-btn active" onclick="switchMode('camera')">📷 手機鏡頭掃碼</button>
+      <button id="tabHid" class="tab-btn" onclick="switchMode('hid')">🔫 外接掃描座 (HID)</button>
+    </div>
+
+    <!-- Scanner Card -->
+    <section class="scanner-card">
+      <div id="cameraPanel">
+        <div class="viewport-wrap">
+          <video id="cameraVideo" playsinline muted autoplay></video>
+          <div class="guide-overlay">
+            <div class="guide-box">
+              <div class="guide-line"></div>
+            </div>
+            <div class="guide-hint">對準刮刮樂「背面長條碼」或「正面右下小條碼」</div>
+          </div>
+          <div id="flashBanner" class="flash-banner"></div>
+        </div>
+        <div class="scanner-controls">
+          <button id="btnStartCam" class="btn primary" onclick="toggleCamera()">▶ 啟動鏡頭掃描</button>
+          <button id="btnTorch" class="btn" onclick="toggleTorch()" disabled>🔦 補光燈</button>
+          <button id="btnVoice" class="btn active-toggle" onclick="toggleVoice()">🔊 語音: 開</button>
+        </div>
+      </div>
+
+      <div id="hidPanel" class="hid-panel">
+        <div class="notice">
+          接上 <strong>USB-C (OTG) 或藍牙掃描座／掃描槍</strong> 後，點一下下方輸入框，直接將刮刮樂背面刷過掃描機即可自動記帳！
+        </div>
+        <input id="hidInput" class="hid-input" type="text" inputmode="none" placeholder="等待掃描座輸入 (條碼 + Enter)..." autocomplete="off" />
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="focusHid()">🎯 鎖定掃描焦點</button>
+          <button class="btn" onclick="manualTestScan()">🧪 手動輸入模擬</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Last Scan Diagnostics -->
+    <section class="diag-card">
+      <div class="section-title">
+        <span>🔍 最新一筆原始條碼診斷（Phase 0 驗證用）</span>
+        <span id="lastTime" style="font-weight:400;">尚無紀錄</span>
+      </div>
+      <div id="lastRaw" class="raw-box">尚未掃描任何條碼</div>
+      <div id="lastMeta" class="meta-pills">
+        <span class="pill">格式: --</span>
+        <span class="pill">長度: --</span>
+        <span class="pill">推測遊戲代號: --</span>
+      </div>
+    </section>
+
+    <!-- Scan History -->
+    <section class="list-card">
+      <div class="section-title">
+        <span>📋 已掃描清單（點擊金額可修改該款面額）</span>
+        <button class="del-btn" onclick="clearAllScans()">清空紀錄</button>
+      </div>
+      <div id="scanList" class="scan-list">
+        <div style="color:var(--muted); font-size:13px; text-align:center; padding:18px 0;">
+          啟動鏡頭後刷一張刮刮樂試試看！
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="bottom-bar">
+    <button class="btn primary" onclick="copyReport()">📋 複製實掃報告（貼給開發者解析）</button>
+    <button class="btn" style="flex:0 0 auto; min-width:auto;" onclick="exportCsv()">⬇ CSV</button>
+  </div>
+
+  <!-- Price Tagging Modal -->
+  <div id="priceModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>設定這款刮刮樂的面額</h3>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
+        遊戲前綴代號：<strong id="modalGameCode" style="color:var(--accent);"></strong><br/>
+        原始條碼：<span id="modalRawSample" style="font-family:monospace;"></span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+        <span style="font-size:12px; color:var(--muted);">前綴取碼長度：</span>
+        <button class="del-btn" onclick="changePrefixLen(3)">取前 3 碼</button>
+        <button class="del-btn" onclick="changePrefixLen(4)">取前 4 碼</button>
+      </div>
+      <input id="modalGameName" class="text-input" type="text" placeholder="選填：款式名稱（例如：超速777、2000萬紅包）" />
+      <div class="price-grid">
+        <button class="price-choice" onclick="saveGamePrice(100)">$100</button>
+        <button class="price-choice" onclick="saveGamePrice(200)">$200</button>
+        <button class="price-choice" onclick="saveGamePrice(300)">$300</button>
+        <button class="price-choice" onclick="saveGamePrice(500)">$500</button>
+        <button class="price-choice" onclick="saveGamePrice(1000)">$1,000</button>
+        <button class="price-choice" onclick="saveGamePrice(2000)">$2,000</button>
+      </div>
+      <button class="btn" style="width:100%;" onclick="closePriceModal()">先跳過（只記錄原始條碼）</button>
+    </div>
+  </div>
+
+  <!-- Offset Modal -->
+  <div id="offsetModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>記錄中獎彩券折抵金額</h3>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+        客人用中獎刮刮樂直接抵買新票時，記在這裡抽屜現金才會 100% 準！
+      </div>
+      <div class="price-grid">
+        <button class="price-choice" onclick="addOffset(100)">+$100</button>
+        <button class="price-choice" onclick="addOffset(200)">+$200</button>
+        <button class="price-choice" onclick="addOffset(300)">+$300</button>
+        <button class="price-choice" onclick="addOffset(500)">+$500</button>
+        <button class="price-choice" onclick="addOffset(1000)">+$1,000</button>
+        <button class="price-choice" onclick="addOffset(2000)">+$2,000</button>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn danger" onclick="resetOffset()">歸零折抵</button>
+        <button class="btn" onclick="closeOffsetModal()">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== State ======
+    const STORAGE_KEY = 'lotto_helper_poc_v1';
+    let state = {
+      scans: [],          // { raw, format, length, gameCode, price, ts, intervalMs, source }
+      games: {},          // { [gameCode]: { name, price } }
+      prizeOffset: 0,
+      prefixLen: 4,
+      voiceEnabled: true
+    };
+
+    let mode = 'camera';
+    let stream = null;
+    let videoTrack = null;
+    let torchOn = false;
+    let scanning = false;
+    let detector = null;
+    let zxingReader = null;
+    let engineType = 'detecting';
+    let lastDecodeText = '';
+    let lastDecodeAt = 0;
+    let lastAcceptedAt = 0;
+    let pendingModalRaw = '';
+    let pendingModalGameCode = '';
+    let audioCtx = null;
+
+    // ====== Init ======
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved) state = { ...state, ...saved };
+      } catch (_) {}
+      updateVoiceBtn();
+      renderAll();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    async function initEngine() {
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        document.getElementById('httpsNotice').style.display = 'block';
+      }
+
+      const badge = document.getElementById('engineBadge');
+      if ('BarcodeDetector' in window) {
+        try {
+          const supported = await BarcodeDetector.getSupportedFormats();
+          const wanted = ['itf', 'code_128', 'code_39', 'code_93', 'codabar', 'ean_13', 'ean_8', 'upc_a', 'data_matrix', 'qr_code', 'pdf417'];
+          const formats = wanted.filter(f => supported.includes(f));
+          detector = new BarcodeDetector({ formats: formats.length ? formats : supported });
+          engineType = 'native';
+          badge.textContent = `原生 ML Kit (${formats.length} 格式)`;
+          return;
+        } catch (err) {
+          console.warn('Native BarcodeDetector init failed:', err);
+        }
+      }
+
+      // Fallback: load ZXing UMD dynamically
+      badge.textContent = '載入備援引擎...';
+      badge.classList.add('warn');
+      try {
+        await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+        if (window.ZXing) {
+          const hints = new Map();
+          hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+          zxingReader = new ZXing.BrowserMultiFormatReader(hints);
+          engineType = 'zxing';
+          badge.textContent = 'ZXing 備援引擎';
+          return;
+        }
+      } catch (err) {
+        console.warn('ZXing load failed:', err);
+      }
+      engineType = 'none';
+      badge.textContent = '僅支援外接掃描座';
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    // ====== Sound & Speech ======
+    function playBeep(type = 'ok') {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'ok') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1480, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.09);
+        } else {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.28);
+        }
+      } catch (_) {}
+    }
+
+    function speakText(text) {
+      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'zh-TW';
+        u.rate = 1.25;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    }
+
+    // ====== Camera ======
+    async function toggleCamera() {
+      if (scanning) {
+        stopCamera();
+      } else {
+        await startCamera();
+      }
+    }
+
+    async function startCamera() {
+      const btn = document.getElementById('btnStartCam');
+      if (engineType === 'none') {
+        alert('此瀏覽器不支援相機條碼解析，請改用 Android Chrome 或外接掃描座模式。');
+        return;
+      }
+      try {
+        btn.disabled = true;
+        btn.textContent = '啟動鏡頭中...';
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            focusMode: { ideal: 'continuous' }
+          },
+          audio: false
+        });
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = stream;
+        await video.play();
+        videoTrack = stream.getVideoTracks()[0];
+
+        // Check torch capability
+        const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        document.getElementById('btnTorch').disabled = !caps.torch;
+
+        scanning = true;
+        btn.disabled = false;
+        btn.textContent = '⏹ 停止鏡頭';
+        btn.classList.remove('primary');
+        btn.classList.add('danger');
+
+        if (engineType === 'native') {
+          scanLoopNative();
+        } else if (engineType === 'zxing') {
+          scanLoopZxing(video);
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '▶ 啟動鏡頭掃描';
+        alert('無法啟動相機：' + err.message + '\n請確認已允許相機權限並使用 HTTPS 開啟。');
+      }
+    }
+
+    function stopCamera() {
+      scanning = false;
+      torchOn = false;
+      if (zxingReader) {
+        try { zxingReader.reset(); } catch (_) {}
+      }
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      videoTrack = null;
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = null;
+      const btn = document.getElementById('btnStartCam');
+      btn.textContent = '▶ 啟動鏡頭掃描';
+      btn.classList.remove('danger');
+      btn.classList.add('primary');
+      const torchBtn = document.getElementById('btnTorch');
+      torchBtn.disabled = true;
+      torchBtn.classList.remove('active-toggle');
+    }
+
+    async function toggleTorch() {
+      if (!videoTrack) return;
+      try {
+        torchOn = !torchOn;
+        await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+        document.getElementById('btnTorch').classList.toggle('active-toggle', torchOn);
+      } catch (err) {
+        alert('無法切換補光燈：' + err.message);
+      }
+    }
+
+    async function scanLoopNative() {
+      const video = document.getElementById('cameraVideo');
+      while (scanning) {
+        if (video.readyState >= 2) {
+          try {
+            const results = await detector.detect(video);
+            if (results && results.length > 0) {
+              const first = results[0];
+              handleBarcode(first.rawValue, first.format || 'unknown', 'camera');
+            }
+          } catch (_) {}
+        }
+        await new Promise(r => setTimeout(r, 120));
+      }
+    }
+
+    function scanLoopZxing(video) {
+      if (!zxingReader) return;
+      zxingReader.decodeFromVideoElementContinuously(video, (result, err) => {
+        if (!scanning) return;
+        if (result) {
+          const fmt = result.getBarcodeFormat ? String(result.getBarcodeFormat()) : 'zxing';
+          handleBarcode(result.getText(), fmt, 'camera');
+        }
+      });
+    }
+
+    // ====== HID Mode ======
+    function switchMode(newMode) {
+      mode = newMode;
+      document.getElementById('tabCamera').classList.toggle('active', mode === 'camera');
+      document.getElementById('tabHid').classList.toggle('active', mode === 'hid');
+      document.getElementById('cameraPanel').style.display = mode === 'camera' ? 'block' : 'none';
+      document.getElementById('hidPanel').classList.toggle('active', mode === 'hid');
+      if (mode === 'hid') {
+        stopCamera();
+        setTimeout(focusHid, 80);
+      }
+    }
+
+    function focusHid() {
+      const input = document.getElementById('hidInput');
+      input.focus();
+    }
+
+    document.getElementById('hidInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = e.target.value.trim();
+        e.target.value = '';
+        if (val) handleBarcode(val, 'HID-Scanner', 'hid');
+      }
+    });
+
+    function manualTestScan() {
+      const sample = prompt('輸入模擬條碼（例如 214-022113-087 或 5027012345001）：', '5027012345001');
+      if (sample && sample.trim()) {
+        handleBarcode(sample.trim(), 'manual', 'hid');
+      }
+    }
+
+    // ====== Barcode Parsing & Handling ======
+    function extractGameCode(raw, len = state.prefixLen) {
+      const clean = String(raw).trim();
+      if (clean.includes('-')) {
+        return clean.split('-')[0];
+      }
+      return clean.slice(0, Math.min(len, clean.length));
+    }
+
+    function showBanner(text, type) {
+      const el = document.getElementById('flashBanner');
+      el.textContent = text;
+      el.className = `flash-banner show ${type}`;
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 1400);
+    }
+
+    function handleBarcode(rawValue, format, source) {
+      const raw = String(rawValue || '').trim();
+      if (!raw) return;
+
+      const now = Date.now();
+      // Cooldown for exact same barcode held in frame
+      if (raw === lastDecodeText && now - lastDecodeAt < 1400) return;
+      lastDecodeText = raw;
+      lastDecodeAt = now;
+
+      // Duplicate check against already sold tickets
+      const dup = state.scans.find(s => s.raw === raw);
+      if (dup) {
+        playBeep('dup');
+        vibrate([120, 60, 120]);
+        showBanner(`⚠️ 重複掃描！此張已於 ${formatTime(dup.ts)} 掃過`, 'dup');
+        speakText('重複掃描');
+        return;
+      }
+
+      const gameCode = extractGameCode(raw);
+      const known = state.games[gameCode];
+      const intervalMs = lastAcceptedAt && (now - lastAcceptedAt < 15000) ? (now - lastAcceptedAt) : null;
+      lastAcceptedAt = now;
+
+      const entry = {
+        raw,
+        format,
+        length: raw.length,
+        gameCode,
+        price: known ? known.price : 0,
+        ts: now,
+        intervalMs,
+        source
+      };
+      state.scans.unshift(entry);
+      saveState();
+      renderAll();
+
+      playBeep('ok');
+      vibrate(45);
+      if (known && known.price > 0) {
+        showBanner(`✅ 已售出 ${known.name || gameCode} ($${known.price})`, 'ok');
+        speakText(`${known.price}元`);
+      } else {
+        showBanner(`✅ 掃描成功！(${format}, ${raw.length} 碼)`, 'ok');
+        openPriceModal(raw, gameCode);
+      }
+    }
+
+    // ====== Modals ======
+    function openPriceModal(raw, gameCode) {
+      pendingModalRaw = raw;
+      pendingModalGameCode = gameCode;
+      document.getElementById('modalGameCode').textContent = gameCode;
+      document.getElementById('modalRawSample').textContent = raw;
+      const existing = state.games[gameCode];
+      document.getElementById('modalGameName').value = existing ? (existing.name || '') : '';
+      document.getElementById('priceModal').classList.add('open');
+    }
+
+    function changePrefixLen(len) {
+      state.prefixLen = len;
+      pendingModalGameCode = extractGameCode(pendingModalRaw, len);
+      document.getElementById('modalGameCode').textContent = pendingModalGameCode;
+      saveState();
+    }
+
+    function saveGamePrice(price) {
+      const name = document.getElementById('modalGameName').value.trim();
+      const code = pendingModalGameCode;
+      state.games[code] = { name, price };
+      // Backfill all scans matching this code
+      state.scans.forEach(s => {
+        const sc = extractGameCode(s.raw);
+        if (sc === code) {
+          s.gameCode = code;
+          s.price = price;
+        }
+      });
+      saveState();
+      closePriceModal();
+      renderAll();
+      speakText(`${price}元`);
+    }
+
+    function closePriceModal() {
+      document.getElementById('priceModal').classList.remove('open');
+    }
+
+    function openOffsetModal() {
+      document.getElementById('offsetModal').classList.add('open');
+    }
+    function closeOffsetModal() {
+      document.getElementById('offsetModal').classList.remove('open');
+    }
+    function addOffset(amt) {
+      state.prizeOffset += amt;
+      saveState();
+      renderAll();
+      closeOffsetModal();
+    }
+    function resetOffset() {
+      state.prizeOffset = 0;
+      saveState();
+      renderAll();
+      closeOffsetModal();
+    }
+
+    function toggleVoice() {
+      state.voiceEnabled = !state.voiceEnabled;
+      saveState();
+      updateVoiceBtn();
+    }
+    function updateVoiceBtn() {
+      const btn = document.getElementById('btnVoice');
+      btn.textContent = state.voiceEnabled ? '🔊 語音: 開' : '🔇 語音: 關';
+      btn.classList.toggle('active-toggle', state.voiceEnabled);
+    }
+
+    function deleteScan(idx) {
+      state.scans.splice(idx, 1);
+      saveState();
+      renderAll();
+    }
+
+    function clearAllScans() {
+      if (!state.scans.length) return;
+      if (!confirm('確定要清空所有實掃紀錄嗎？（已建檔的面額設定會保留）')) return;
+      state.scans = [];
+      state.prizeOffset = 0;
+      lastAcceptedAt = 0;
+      saveState();
+      renderAll();
+    }
+
+    // ====== Rendering ======
+    function formatTime(ts) {
+      const d = new Date(ts);
+      return d.toTimeString().slice(0, 8);
+    }
+
+    function renderAll() {
+      const count = state.scans.length;
+      const gross = state.scans.reduce((acc, s) => acc + (s.price || 0), 0);
+      const net = gross - (state.prizeOffset || 0);
+
+      document.getElementById('statCount').textContent = `${count} 張`;
+      document.getElementById('statGross').textContent = `$${gross.toLocaleString()}`;
+      document.getElementById('statOffset').textContent = `$${(state.prizeOffset || 0).toLocaleString()}`;
+      document.getElementById('statCash').textContent = `$${net.toLocaleString()}`;
+
+      // Average continuous scan interval
+      const intervals = state.scans.map(s => s.intervalMs).filter(v => typeof v === 'number' && v > 0);
+      if (intervals.length > 0) {
+        const avgSec = (intervals.reduce((a, b) => a + b, 0) / intervals.length / 1000).toFixed(2);
+        document.getElementById('statSpeed').textContent = `${avgSec} 秒/張`;
+      } else {
+        document.getElementById('statSpeed').textContent = '--';
+      }
+
+      // Latest diagnostic
+      if (count > 0) {
+        const latest = state.scans[0];
+        document.getElementById('lastTime').textContent = formatTime(latest.ts);
+        document.getElementById('lastRaw').textContent = latest.raw;
+        document.getElementById('lastMeta').innerHTML = `
+          <span class="pill">格式: ${latest.format}</span>
+          <span class="pill">長度: ${latest.length} 碼</span>
+          <span class="pill">前綴代號: ${latest.gameCode}</span>
+          <span class="pill">來源: ${latest.source === 'hid' ? '外接掃描座' : '手機鏡頭'}</span>
+        `;
+      } else {
+        document.getElementById('lastTime').textContent = '尚無紀錄';
+        document.getElementById('lastRaw').textContent = '尚未掃描任何條碼';
+        document.getElementById('lastMeta').innerHTML = `
+          <span class="pill">格式: --</span>
+          <span class="pill">長度: --</span>
+          <span class="pill">推測遊戲代號: --</span>
+        `;
+      }
+
+      // List
+      const listEl = document.getElementById('scanList');
+      if (count === 0) {
+        listEl.innerHTML = `<div style="color:var(--muted); font-size:13px; text-align:center; padding:18px 0;">啟動鏡頭後刷一張刮刮樂試試看！</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.scans.map((s, idx) => {
+        const gameName = state.games[s.gameCode]?.name || '';
+        const priceHtml = s.price > 0
+          ? `<button class="price-tag" onclick="openPriceModal('${s.raw.replace(/'/g, "\\'")}', '${s.gameCode.replace(/'/g, "\\'")}')">$${s.price}</button>`
+          : `<button class="price-tag unset" onclick="openPriceModal('${s.raw.replace(/'/g, "\\'")}', '${s.gameCode.replace(/'/g, "\\'")}')">設面額</button>`;
+        return `
+          <div class="scan-item">
+            <div class="scan-item-left">
+              <div class="scan-raw">${s.raw}</div>
+              <div class="scan-sub">${formatTime(s.ts)} · ${s.format} (${s.length}碼)${gameName ? ' · ' + gameName : ''}</div>
+            </div>
+            <div class="scan-right">
+              ${priceHtml}
+              <button class="del-btn" onclick="deleteScan(${idx})">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ====== Copy & Export ======
+    async function copyReport() {
+      if (!state.scans.length) {
+        alert('目前還沒有掃描紀錄喔！先刷幾張刮刮樂再複製。');
+        return;
+      }
+      const lines = [
+        `【LottoHelper Phase 0 實掃報告】`,
+        `掃描引擎: ${engineType} | 總張數: ${state.scans.length} | 平均速度: ${document.getElementById('statSpeed').textContent}`,
+        `--- 實掃明細 (格式 | 長度 | 原始條碼 | 面額) ---`,
+        ...state.scans.map(s => `${s.format} | ${s.length}碼 | ${s.raw} | $${s.price || 0}${state.games[s.gameCode]?.name ? ' (' + state.games[s.gameCode].name + ')' : ''}`)
+      ];
+      const text = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        alert('✅ 已複製實掃報告！可以直接貼回對話給我分析編碼規則。');
+      } catch (_) {
+        prompt('請手動全選複製以下實掃報告：', text);
+      }
+    }
+
+    function exportCsv() {
+      if (!state.scans.length) { alert('尚無紀錄可匯出'); return; }
+      const header = '\uFEFF時間,來源,條碼格式,長度,原始條碼,遊戲前綴,品名,面額\n';
+      const rows = state.scans.map(s =>
+        `${formatTime(s.ts)},${s.source},${s.format},${s.length},"${s.raw}","${s.gameCode}","${state.games[s.gameCode]?.name || ''}",${s.price || 0}`
+      ).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `lotto_scan_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    loadState();
+    initEngine();
+  </script>
+</body>
+</html>
