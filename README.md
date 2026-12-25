@@ -1,12 +1,15 @@
-# LottoHelper — 彩券行刮刮樂掃碼點帳系統
+# LottoHelper — 彩券行刮刮樂掃條碼點帳系統
 
-專為台灣彩券行設計的刮刮樂掃碼收銀、庫存管理與交班對帳工具。
+專為台灣彩券行設計的刮刮樂掃條碼收銀、庫存管理與交班對帳工具。
 
-## 📱 線上實測連結（Phase 0 手機掃碼原型）
+## 📱 線上實測連結（Phase 0 手機掃條碼原型）
 
-👉 **直接用 Android Chrome 開啟實測**：https://zakk0610.github.io/LottoHelper/poc/
+- **一般瀏覽器（Android Chrome / iPhone Safari）直接開啟**：
+  https://zakk0610.github.io/LottoHelper/poc/
+- **透過 LINE 傳送或點開請用此連結**（自動跳轉外部瀏覽器，避免 LINE 內建瀏覽器擋相機權限）：
+  https://zakk0610.github.io/LottoHelper/poc/?openExternalBrowser=1
 
-> 提示：用 Android Chrome 開啟後，點擊右上角選單「**加到主畫面**」即可像 App 一樣使用；也支援外接 USB-C (OTG) / 藍牙掃描座（HID 模式）。
+> 提示：跳轉至 Chrome／Safari 開啟後，點擊選單「**加入主畫面**」即可像 App 一樣使用；也支援外接 USB-C (OTG) 或藍牙掃描座（HID 模式）。
 
 ---
 
