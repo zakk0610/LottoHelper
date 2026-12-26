@@ -19,6 +19,7 @@
   - `poc/index.html`：支援 Android Chrome 原生 Google ML Kit (`BarcodeDetector`) 掃條碼與外接 USB-C／藍牙掃描座 (HID)
   - `poc/manifest.json`：PWA 主畫面安裝設定
   - `poc/serve_https.py`：本機 Wi-Fi HTTPS 測試伺服器
+- `BARCODE_SPEC.md` — 現行刮刮樂條碼實解規格（ITF 16 碼／Luhn 校驗／正面 Data Matrix／尺寸與掃描座選型筆記）
 - `PROPOSAL.md` — 完整專案企劃提案書
 - `COMPETITOR_ANALYSIS.md` — 台灣彩券行管理系統競爭對手分析報告
 
