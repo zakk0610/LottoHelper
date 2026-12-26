@@ -478,12 +478,6 @@
     <!-- Per-denomination Subtotal -->
     <section id="denomBar" class="denom-bar"></section>
 
-    <!-- Mode Switch -->
-    <div class="tabs">
-      <button id="tabCamera" class="tab-btn active" onclick="switchMode('camera')">📷 手機鏡頭掃條碼</button>
-      <button id="tabHid" class="tab-btn" onclick="switchMode('hid')">🔫 外接掃描座 (HID)</button>
-    </div>
-
     <!-- Scanner Card -->
     <section class="scanner-card">
       <div id="cameraPanel">
@@ -500,17 +494,7 @@
           <button id="btnStartCam" class="btn primary" onclick="toggleCamera()">▶ 啟動鏡頭掃描</button>
           <button id="btnTorch" class="btn" onclick="toggleTorch()" disabled>🔦 補光燈</button>
           <button id="btnVoice" class="btn active-toggle" onclick="toggleVoice()">🔊 語音：開</button>
-        </div>
-      </div>
-
-      <div id="hidPanel" class="hid-panel">
-        <div class="notice">
-          接上 <strong>USB-C (OTG) 或藍牙掃描座／掃描槍</strong> 後，點一下下方輸入框，直接將刮刮樂背面 16 碼長條碼刷過即可自動記帳！
-        </div>
-        <input id="hidInput" class="hid-input" type="text" inputmode="none" placeholder="等待掃描座輸入（16 碼 ITF＋Enter）⋯⋯" autocomplete="off" />
-        <div style="display:flex; gap:8px;">
-          <button class="btn" onclick="focusHid()">🎯 鎖定掃描焦點</button>
-          <button class="btn" onclick="manualTestScan()">🧪 手動輸入模擬</button>
+          <button class="btn" onclick="manualTestScan()">⌨️ 手動輸入</button>
         </div>
       </div>
     </section>
@@ -722,7 +706,7 @@
         console.warn('ZXing load failed:', err);
       }
       engineType = 'none';
-      badge.textContent = '僅支援外接掃描座';
+      badge.textContent = '鏡頭不支援解析';
     }
 
     function loadScript(src) {
@@ -795,7 +779,7 @@
       unlockAudio();
       const btn = document.getElementById('btnStartCam');
       if (engineType === 'none') {
-        alert('此瀏覽器不支援相機條碼解析，請改用 Android Chrome 或外接掃描座模式。');
+        alert('此瀏覽器不支援相機條碼解析，請改用 Android Chrome 或 iPhone Safari 開啟。');
         return;
       }
       try {
@@ -897,39 +881,12 @@
       });
     }
 
-    // ====== HID Mode ======
-    function switchMode(newMode) {
-      unlockAudio();
-      mode = newMode;
-      document.getElementById('tabCamera').classList.toggle('active', mode === 'camera');
-      document.getElementById('tabHid').classList.toggle('active', mode === 'hid');
-      document.getElementById('cameraPanel').style.display = mode === 'camera' ? 'block' : 'none';
-      document.getElementById('hidPanel').classList.toggle('active', mode === 'hid');
-      if (mode === 'hid') {
-        stopCamera();
-        setTimeout(focusHid, 80);
-      }
-    }
-
-    function focusHid() {
-      unlockAudio();
-      const input = document.getElementById('hidInput');
-      input.focus();
-    }
-
-    document.getElementById('hidInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const val = e.target.value.trim();
-        e.target.value = '';
-        if (val) handleBarcode(val, 'HID-Scanner', 'hid');
-      }
-    });
-
+    // ====== Manual Input Fallback ======
     function manualTestScan() {
-      const sample = prompt('輸入模擬條碼（背面 16 碼 ITF，支援含連字號，例如 5174-1-036500-004-0-0）：', '5174103650000400');
+      unlockAudio();
+      const sample = prompt('輸入條碼（背面 16 碼 ITF，支援含連字號，例如 5174-1-036500-004-0-0）：', '5174103650000400');
       if (sample && sample.trim()) {
-        handleBarcode(sample.trim(), 'manual', 'hid');
+        handleBarcode(sample.trim(), 'manual', 'manual');
       }
     }
 
@@ -1226,7 +1183,7 @@
           <span class="pill">本號：${latest.bookNo || '--'}</span>
           <span class="pill">張號：${latest.ticketNo || '--'}</span>
           <span class="pill">格式：${latest.format} · Luhn ✓</span>
-          <span class="pill">來源：${latest.source === 'hid' ? '外接掃描座' : '手機鏡頭'}</span>
+          <span class="pill">來源：${latest.source === 'manual' ? '手動輸入' : '手機鏡頭'}</span>
         `;
       } else {
         document.getElementById('lastTime').textContent = '尚無紀錄';

@@ -9,14 +9,14 @@
 - **透過 LINE 傳送或點開請用此連結**（自動跳轉外部瀏覽器，避免 LINE 內建瀏覽器擋相機權限）：
   https://zakk0610.github.io/LottoHelper/poc/?openExternalBrowser=1
 
-> 提示：跳轉至 Chrome／Safari 開啟後，點擊選單「**加入主畫面**」即可像 App 一樣使用；也支援外接 USB-C (OTG) 或藍牙掃描座（HID 模式）。
+> 提示：跳轉至 Chrome／Safari 開啟後，點擊選單「**加入主畫面**」即可像 App 一樣使用。
 
 ---
 
 ## 專案檔案結構
 
 - `poc/` — **Phase 0 手機掃條碼驗證原型（Android PWA）**
-  - `poc/index.html`：支援 Android Chrome 原生 Google ML Kit (`BarcodeDetector`) 掃條碼與外接 USB-C／藍牙掃描座 (HID)
+  - `poc/index.html`：支援 Android Chrome 原生 Google ML Kit (`BarcodeDetector`) 掃條碼（含 iPhone Safari ZXing 備援與手動輸入）
   - `poc/manifest.json`：PWA 主畫面安裝設定
   - `poc/serve_https.py`：本機 Wi-Fi HTTPS 測試伺服器
 - `BARCODE_SPEC.md` — 現行刮刮樂條碼實解規格（ITF 16 碼／Luhn 校驗／正面 Data Matrix／尺寸與掃描座選型筆記）
