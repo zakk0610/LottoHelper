@@ -133,8 +133,8 @@
       justify-content: center;
     }
     .guide-box {
-      width: 86%;
-      height: 36%;
+      width: 84%;
+      height: 28%;
       border: 2px solid rgba(245, 158, 11, 0.9);
       border-radius: 10px;
       box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.45);
@@ -178,6 +178,7 @@
     .flash-banner.show { opacity: 1; transform: translate(-50%, 0); }
     .flash-banner.ok { background: rgba(22, 163, 74, 0.96); color: #fff; }
     .flash-banner.dup { background: rgba(220, 38, 38, 0.96); color: #fff; }
+    .flash-banner.warn { background: rgba(217, 119, 6, 0.96); color: #fff; }
 
     /* Denomination Subtotal Bar */
     .denom-bar {
@@ -492,7 +493,7 @@
             <div class="guide-box">
               <div class="guide-line"></div>
             </div>
-            <div class="guide-hint">對準刮刮樂「背面長條碼」或「正面右下小條碼」</div>
+            <div class="guide-hint">請翻至背面，對準「16 碼長條碼」（勿掃正面右上小碼）</div>
           </div>
         </div>
         <div class="scanner-controls">
@@ -504,9 +505,9 @@
 
       <div id="hidPanel" class="hid-panel">
         <div class="notice">
-          接上 <strong>USB-C (OTG) 或藍牙掃描座／掃描槍</strong> 後，點一下下方輸入框，直接將刮刮樂背面刷過掃描機即可自動記帳！
+          接上 <strong>USB-C (OTG) 或藍牙掃描座／掃描槍</strong> 後，點一下下方輸入框，直接將刮刮樂背面 16 碼長條碼刷過即可自動記帳！
         </div>
-        <input id="hidInput" class="hid-input" type="text" inputmode="none" placeholder="等待掃描座輸入（條碼＋Enter）⋯⋯" autocomplete="off" />
+        <input id="hidInput" class="hid-input" type="text" inputmode="none" placeholder="等待掃描座輸入（16 碼 ITF＋Enter）⋯⋯" autocomplete="off" />
         <div style="display:flex; gap:8px;">
           <button class="btn" onclick="focusHid()">🎯 鎖定掃描焦點</button>
           <button class="btn" onclick="manualTestScan()">🧪 手動輸入模擬</button>
@@ -517,14 +518,15 @@
     <!-- Last Scan Diagnostics -->
     <section class="diag-card">
       <div class="section-title">
-        <span>🔍 最新一筆原始條碼診斷（Phase 0 驗證用）</span>
+        <span>🔍 最新一筆條碼解析（台彩 16 碼 ITF 規則）</span>
         <span id="lastTime" style="font-weight:400;">尚無紀錄</span>
       </div>
       <div id="lastRaw" class="raw-box">尚未掃描任何條碼</div>
       <div id="lastMeta" class="meta-pills">
-        <span class="pill">格式：--</span>
-        <span class="pill">長度：--</span>
-        <span class="pill">遊戲開頭編號：--</span>
+        <span class="pill">遊戲編號：--</span>
+        <span class="pill">本號：--</span>
+        <span class="pill">張號：--</span>
+        <span class="pill">校驗：--</span>
       </div>
     </section>
 
@@ -536,7 +538,7 @@
       </div>
       <div id="scanList" class="scan-list">
         <div style="color:var(--muted); font-size:13px; text-align:center; padding:18px 0;">
-          啟動鏡頭後刷一張刮刮樂試試看！
+          啟動鏡頭後刷一張刮刮樂背面試試看！
         </div>
       </div>
     </section>
@@ -551,16 +553,11 @@
   <div id="priceModal" class="modal-backdrop">
     <div class="modal">
       <h3>設定這款刮刮樂的面額</h3>
-      <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
-        遊戲開頭編號：<strong id="modalGameCode" style="color:var(--accent);"></strong><br/>
-        原始條碼：<span id="modalRawSample" style="font-family:monospace;"></span>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.6;">
+        遊戲編號（4 碼）：<strong id="modalGameCode" style="color:var(--accent);"></strong><br/>
+        票面序號：<span id="modalRawSample" style="font-family:monospace;"></span>
       </div>
-      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
-        <span style="font-size:12px; color:var(--muted);">編號取碼長度：</span>
-        <button class="del-btn" onclick="changePrefixLen(3)">取前 3 碼</button>
-        <button class="del-btn" onclick="changePrefixLen(4)">取前 4 碼</button>
-      </div>
-      <input id="modalGameName" class="text-input" type="text" placeholder="選填：款式名稱（例如：超速777、2000萬紅包）" />
+      <input id="modalGameName" class="text-input" type="text" placeholder="選填：款式名稱（例如：財氣旺旺旺、金鑽派對、錢進888）" />
       <div class="price-grid">
         <button class="price-choice" onclick="saveGamePrice(100)">$100</button>
         <button class="price-choice" onclick="saveGamePrice(200)">$200</button>
@@ -596,13 +593,19 @@
   </div>
 
   <script>
+    // ====== Built-in Verified Games (from real tickets) ======
+    const DEFAULT_GAMES = {
+      '5162': { name: '錢進888', price: 100 },
+      '5173': { name: '金鑽派對', price: 200 },
+      '5174': { name: '財氣旺旺旺', price: 200 }
+    };
+
     // ====== State ======
     const STORAGE_KEY = 'lotto_helper_poc_v1';
     let state = {
-      scans: [],          // { raw, format, length, gameCode, price, ts, intervalMs, source }
-      games: {},          // { [gameCode]: { name, price } }
+      scans: [],          // { raw, formatted, format, length, gameCode, edition, bookNo, ticketNo, price, ts, intervalMs, source }
+      games: { ...DEFAULT_GAMES },
       prizeOffset: 0,
-      prefixLen: 4,
       voiceEnabled: true
     };
 
@@ -616,6 +619,7 @@
     let engineType = 'detecting';
     let lastDecodeText = '';
     let lastDecodeAt = 0;
+    let lastWarnAt = 0;
     let lastAcceptedAt = 0;
     let pendingModalRaw = '';
     let pendingModalGameCode = '';
@@ -625,7 +629,13 @@
     function loadState() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if (saved) state = { ...state, ...saved };
+        if (saved) {
+          state = {
+            ...state,
+            ...saved,
+            games: { ...DEFAULT_GAMES, ...(saved.games || {}) }
+          };
+        }
       } catch (_) {}
       updateVoiceBtn();
       renderAll();
@@ -675,11 +685,12 @@
       if ('BarcodeDetector' in window) {
         try {
           const supported = await BarcodeDetector.getSupportedFormats();
-          const wanted = ['itf', 'code_128', 'code_39', 'code_93', 'codabar', 'ean_13', 'ean_8', 'upc_a', 'data_matrix', 'qr_code', 'pdf417'];
+          // Real Taiwan Lottery scratch-offs use ITF (16-digit back) and DataMatrix (10-digit front, intercepted)
+          const wanted = ['itf', 'data_matrix'];
           const formats = wanted.filter(f => supported.includes(f));
           detector = new BarcodeDetector({ formats: formats.length ? formats : supported });
           engineType = 'native';
-          badge.textContent = `原生 ML Kit (${formats.length} 格式)`;
+          badge.textContent = `原生 ML Kit (ITF 專用)`;
           return;
         } catch (err) {
           console.warn('Native BarcodeDetector init failed:', err);
@@ -694,9 +705,13 @@
         if (window.ZXing) {
           const hints = new Map();
           hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+            ZXing.BarcodeFormat.ITF,
+            ZXing.BarcodeFormat.DATA_MATRIX
+          ]);
           zxingReader = new ZXing.BrowserMultiFormatReader(hints);
           engineType = 'zxing';
-          badge.textContent = 'ZXing 備援引擎';
+          badge.textContent = 'ZXing 備援 (ITF 專用)';
           return;
         }
       } catch (err) {
@@ -908,19 +923,73 @@
     });
 
     function manualTestScan() {
-      const sample = prompt('輸入模擬條碼（例如 214-022113-087 或 5027012345001）：', '5027012345001');
+      const sample = prompt('輸入模擬條碼（背面 16 碼 ITF，支援含連字號，例如 5174-1-036500-004-0-0）：', '5174103650000400');
       if (sample && sample.trim()) {
         handleBarcode(sample.trim(), 'manual', 'hid');
       }
     }
 
     // ====== Barcode Parsing & Handling ======
-    function extractGameCode(raw, len = state.prefixLen) {
-      const clean = String(raw).trim();
-      if (clean.includes('-')) {
-        return clean.split('-')[0];
+    // Verified real Taiwan Lottery scratch-off specs:
+    // - Back 1D barcode: ITF, 16 digits = gameCode(4) + edition(1) + bookNo(6) + ticketNo(3) + reserved(1) + luhnCheck(1)
+    //   e.g. 5174-1-036500-004-0-0 -> raw "5174103650000400"
+    // - Front top-right 2D barcode: Data Matrix, 10 digits = '0' + bookNo(6) + ticketNo(3) (NO gameCode!)
+    //   e.g. "0036500004" -> must be intercepted so users flip to the back barcode.
+    function isValidLuhn(digits) {
+      if (!/^\d+$/.test(digits)) return false;
+      let sum = 0;
+      let shouldDouble = false;
+      for (let i = digits.length - 1; i >= 0; i--) {
+        let d = digits.charCodeAt(i) - 48;
+        if (shouldDouble) {
+          d *= 2;
+          if (d > 9) d -= 9;
+        }
+        sum += d;
+        shouldDouble = !shouldDouble;
       }
-      return clean.slice(0, Math.min(len, clean.length));
+      return sum % 10 === 0;
+    }
+
+    function parseTaiwanScratchBarcode(rawValue, format) {
+      const raw = String(rawValue || '').trim();
+      const digits = raw.replace(/[\s-]/g, '');
+      const fmtLower = String(format || '').toLowerCase();
+
+      // 1. Front top-right 10-digit Data Matrix (contains only 0 + bookNo + ticketNo, no gameCode)
+      if (fmtLower.includes('data_matrix') || fmtLower.includes('datamatrix') || /^0\d{9}$/.test(digits)) {
+        const bookNo = digits.length === 10 ? digits.slice(1, 7) : '';
+        const ticketNo = digits.length === 10 ? digits.slice(7, 10) : '';
+        return { kind: 'front_datamatrix', raw, digits, bookNo, ticketNo };
+      }
+
+      // 2. Back 16-digit ITF barcode
+      if (/^\d{16}$/.test(digits)) {
+        if (!isValidLuhn(digits)) {
+          return { kind: 'invalid_checksum', raw, digits };
+        }
+        const gameCode = digits.slice(0, 4);
+        const edition = digits.slice(4, 5);
+        const bookNo = digits.slice(5, 11);
+        const ticketNo = digits.slice(11, 14);
+        const reserved = digits.slice(14, 15);
+        const checkDigit = digits.slice(15, 16);
+        const formatted = `${gameCode}-${edition}-${bookNo}-${ticketNo}-${reserved}-${checkDigit}`;
+        return {
+          kind: 'back_itf16',
+          canonicalId: digits,
+          formatted,
+          gameCode,
+          edition,
+          bookNo,
+          ticketNo,
+          reserved,
+          checkDigit
+        };
+      }
+
+      // 3. Partial ITF read or unrelated barcode
+      return { kind: 'unsupported', raw, digits };
     }
 
     function showBanner(text, type) {
@@ -928,7 +997,7 @@
       el.textContent = text;
       el.className = `flash-banner show ${type}`;
       clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.remove('show'), 1400);
+      el._timer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 
     function handleBarcode(rawValue, format, source) {
@@ -936,31 +1005,67 @@
       if (!raw) return;
 
       const now = Date.now();
+      const parsed = parseTaiwanScratchBarcode(raw, format);
+
       // Cooldown for exact same barcode held in frame
-      if (raw === lastDecodeText && now - lastDecodeAt < 1400) return;
-      lastDecodeText = raw;
+      const dedupeKey = parsed.canonicalId || parsed.digits || raw;
+      if (dedupeKey === lastDecodeText && now - lastDecodeAt < 1400) return;
+      lastDecodeText = dedupeKey;
       lastDecodeAt = now;
 
-      // Duplicate check against already sold tickets
-      const dup = state.scans.find(s => s.raw === raw);
+      if (parsed.kind === 'front_datamatrix') {
+        if (now - lastWarnAt > 1000) {
+          lastWarnAt = now;
+          playBeep('dup');
+          vibrate([60, 40, 60]);
+          const label = parsed.bookNo ? `（${parsed.bookNo}-${parsed.ticketNo}）` : '';
+          showBanner(`🔄 掃到正面小碼${label}，不含遊戲編號，請翻面掃背面長條碼`, 'warn');
+          speakText('請掃背面');
+        }
+        return;
+      }
+
+      if (parsed.kind === 'invalid_checksum') {
+        if (source === 'hid' || now - lastWarnAt > 1200) {
+          lastWarnAt = now;
+          if (source === 'hid') playBeep('dup');
+          showBanner(`⚠️ 16 碼校驗未過（可能失焦或未掃完整），請再對準`, 'warn');
+        }
+        return;
+      }
+
+      if (parsed.kind === 'unsupported') {
+        if (source === 'hid' || now - lastWarnAt > 1200) {
+          lastWarnAt = now;
+          if (source === 'hid') playBeep('dup');
+          showBanner(`⚠️ 非台彩 16 碼背面條碼（偵測 ${parsed.digits.length || raw.length} 碼），已忽略`, 'warn');
+        }
+        return;
+      }
+
+      // Duplicate check against already sold tickets (normalize legacy raw entries too)
+      const dup = state.scans.find(s => String(s.raw).replace(/[\s-]/g, '') === parsed.canonicalId);
       if (dup) {
         playBeep('dup');
         vibrate([120, 60, 120]);
-        showBanner(`⚠️ 重複掃描！此張已於 ${formatTime(dup.ts)} 掃過`, 'dup');
+        showBanner(`⚠️ 重複掃描！${parsed.bookNo}-${parsed.ticketNo} 已於 ${formatTime(dup.ts)} 掃過`, 'dup');
         speakText('重複掃描');
         return;
       }
 
-      const gameCode = extractGameCode(raw);
-      const known = state.games[gameCode];
+      const known = state.games[parsed.gameCode];
       const intervalMs = lastAcceptedAt && (now - lastAcceptedAt < 15000) ? (now - lastAcceptedAt) : null;
       lastAcceptedAt = now;
 
       const entry = {
-        raw,
+        raw: parsed.canonicalId,
+        formatted: parsed.formatted,
         format,
-        length: raw.length,
-        gameCode,
+        length: 16,
+        gameCode: parsed.gameCode,
+        edition: parsed.edition,
+        bookNo: parsed.bookNo,
+        ticketNo: parsed.ticketNo,
         price: known ? known.price : 0,
         ts: now,
         intervalMs,
@@ -973,30 +1078,23 @@
       playBeep('ok');
       vibrate(45);
       if (known && known.price > 0) {
-        showBanner(`✅ 已售出 ${known.name || gameCode} ($${known.price})`, 'ok');
+        showBanner(`✅ ${known.name || parsed.gameCode} #${parsed.ticketNo} ($${known.price})`, 'ok');
         speakText(`${known.price}元`);
       } else {
-        showBanner(`✅ 掃描成功！(${format}, ${raw.length} 碼)`, 'ok');
-        openPriceModal(raw, gameCode);
+        showBanner(`✅ 掃到新款 ${parsed.gameCode}（本號 ${parsed.bookNo}-${parsed.ticketNo}）`, 'ok');
+        openPriceModal(parsed.formatted, parsed.gameCode);
       }
     }
 
     // ====== Modals ======
-    function openPriceModal(raw, gameCode) {
-      pendingModalRaw = raw;
+    function openPriceModal(displaySerial, gameCode) {
+      pendingModalRaw = displaySerial;
       pendingModalGameCode = gameCode;
       document.getElementById('modalGameCode').textContent = gameCode;
-      document.getElementById('modalRawSample').textContent = raw;
+      document.getElementById('modalRawSample').textContent = displaySerial;
       const existing = state.games[gameCode];
       document.getElementById('modalGameName').value = existing ? (existing.name || '') : '';
       document.getElementById('priceModal').classList.add('open');
-    }
-
-    function changePrefixLen(len) {
-      state.prefixLen = len;
-      pendingModalGameCode = extractGameCode(pendingModalRaw, len);
-      document.getElementById('modalGameCode').textContent = pendingModalGameCode;
-      saveState();
     }
 
     function saveGamePrice(price) {
@@ -1005,9 +1103,7 @@
       state.games[code] = { name, price };
       // Backfill all scans matching this code
       state.scans.forEach(s => {
-        const sc = extractGameCode(s.raw);
-        if (sc === code) {
-          s.gameCode = code;
+        if (s.gameCode === code) {
           s.price = price;
         }
       });
@@ -1118,41 +1214,46 @@
       // Latest diagnostic
       if (count > 0) {
         const latest = state.scans[0];
+        const latestGame = state.games[latest.gameCode]?.name || '';
         document.getElementById('lastTime').textContent = formatTime(latest.ts);
-        document.getElementById('lastRaw').textContent = latest.raw;
+        document.getElementById('lastRaw').textContent = latest.formatted || latest.raw;
         document.getElementById('lastMeta').innerHTML = `
-          <span class="pill">格式：${latest.format}</span>
-          <span class="pill">長度：${latest.length} 碼</span>
-          <span class="pill">開頭編號：${latest.gameCode}</span>
+          <span class="pill">遊戲編號：${latest.gameCode}${latestGame ? ' (' + latestGame + ')' : ''}</span>
+          <span class="pill">本號：${latest.bookNo || '--'}</span>
+          <span class="pill">張號：${latest.ticketNo || '--'}</span>
+          <span class="pill">格式：${latest.format} · Luhn ✓</span>
           <span class="pill">來源：${latest.source === 'hid' ? '外接掃描座' : '手機鏡頭'}</span>
         `;
       } else {
         document.getElementById('lastTime').textContent = '尚無紀錄';
         document.getElementById('lastRaw').textContent = '尚未掃描任何條碼';
         document.getElementById('lastMeta').innerHTML = `
-          <span class="pill">格式：--</span>
-          <span class="pill">長度：--</span>
-          <span class="pill">遊戲開頭編號：--</span>
+          <span class="pill">遊戲編號：--</span>
+          <span class="pill">本號：--</span>
+          <span class="pill">張號：--</span>
+          <span class="pill">校驗：--</span>
         `;
       }
 
       // List
       const listEl = document.getElementById('scanList');
       if (count === 0) {
-        listEl.innerHTML = `<div style="color:var(--muted); font-size:13px; text-align:center; padding:18px 0;">啟動鏡頭後刷一張刮刮樂試試看！</div>`;
+        listEl.innerHTML = `<div style="color:var(--muted); font-size:13px; text-align:center; padding:18px 0;">啟動鏡頭後刷一張刮刮樂背面試試看！</div>`;
         return;
       }
 
       listEl.innerHTML = state.scans.map((s, idx) => {
-        const gameName = state.games[s.gameCode]?.name || '';
+        const gameName = state.games[s.gameCode]?.name || `款式 ${s.gameCode}`;
+        const displaySerial = s.formatted || s.raw;
+        const bookTicket = (s.bookNo && s.ticketNo) ? `本號 ${s.bookNo} · #${s.ticketNo}` : s.raw;
         const priceHtml = s.price > 0
-          ? `<button class="price-tag" onclick="openPriceModal('${s.raw.replace(/'/g, "\\'")}', '${s.gameCode.replace(/'/g, "\\'")}')">$${s.price}</button>`
-          : `<button class="price-tag unset" onclick="openPriceModal('${s.raw.replace(/'/g, "\\'")}', '${s.gameCode.replace(/'/g, "\\'")}')">設面額</button>`;
+          ? `<button class="price-tag" onclick="openPriceModal('${displaySerial.replace(/'/g, "\\'")}', '${s.gameCode.replace(/'/g, "\\'")}')">$${s.price}</button>`
+          : `<button class="price-tag unset" onclick="openPriceModal('${displaySerial.replace(/'/g, "\\'")}', '${s.gameCode.replace(/'/g, "\\'")}')">設面額</button>`;
         return `
           <div class="scan-item">
             <div class="scan-item-left">
-              <div class="scan-raw">${s.raw}</div>
-              <div class="scan-sub">${formatTime(s.ts)} · ${s.format} (${s.length}碼)${gameName ? ' · ' + gameName : ''}</div>
+              <div class="scan-raw">${gameName} <span style="color:var(--accent); font-weight:700;">${bookTicket}</span></div>
+              <div class="scan-sub">${displaySerial} · ${formatTime(s.ts)}</div>
             </div>
             <div class="scan-right">
               ${priceHtml}
@@ -1170,10 +1271,10 @@
         return;
       }
       const lines = [
-        `【LottoHelper Phase 0 實掃報告】`,
+        `【LottoHelper 實掃報告】`,
         `掃描引擎: ${engineType} | 總張數: ${state.scans.length} | 平均速度: ${document.getElementById('statSpeed').textContent}`,
-        `--- 實掃明細 (格式 | 長度 | 原始條碼 | 面額) ---`,
-        ...state.scans.map(s => `${s.format} | ${s.length}碼 | ${s.raw} | $${s.price || 0}${state.games[s.gameCode]?.name ? ' (' + state.games[s.gameCode].name + ')' : ''}`)
+        `--- 實掃明細 (票面序號 | 遊戲編號 | 本號-張號 | 面額) ---`,
+        ...state.scans.map(s => `${s.formatted || s.raw} | ${s.gameCode} | ${s.bookNo || ''}-${s.ticketNo || ''} | $${s.price || 0}${state.games[s.gameCode]?.name ? ' (' + state.games[s.gameCode].name + ')' : ''}`)
       ];
       const text = lines.join('\n');
       try {
@@ -1186,9 +1287,9 @@
 
     function exportCsv() {
       if (!state.scans.length) { alert('尚無紀錄可匯出'); return; }
-      const header = '\uFEFF時間,來源,條碼格式,長度,原始條碼,遊戲開頭編號,品名,面額\n';
+      const header = '\uFEFF時間,來源,條碼格式,票面序號,原始條碼,遊戲編號,本號,張號,品名,面額\n';
       const rows = state.scans.map(s =>
-        `${formatTime(s.ts)},${s.source},${s.format},${s.length},"${s.raw}","${s.gameCode}","${state.games[s.gameCode]?.name || ''}",${s.price || 0}`
+        `${formatTime(s.ts)},${s.source},${s.format},"${s.formatted || s.raw}","${s.raw}","${s.gameCode}","${s.bookNo || ''}","${s.ticketNo || ''}","${state.games[s.gameCode]?.name || ''}",${s.price || 0}`
       ).join('\n');
       const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
