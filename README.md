@@ -2,11 +2,18 @@
 
 專為台灣彩券行設計的刮刮樂掃條碼收銀、庫存管理與交班對帳工具。
 
-## 📱 線上實測連結（Phase 0 手機掃條碼原型）
+## 📱 線上實測連結
 
+### Phase 1 MVP（本機零設定 Demo 版：進貨庫存＋收銀作廢＋三合一交班）
 - **一般瀏覽器（Android Chrome / iPhone Safari）直接開啟**：
-  https://zakk0610.github.io/LottoHelper/poc/
+  https://zakk0610.github.io/LottoHelper/demo/
 - **透過 LINE 傳送或點開請用此連結**（自動跳轉外部瀏覽器，避免 LINE 內建瀏覽器擋相機權限）：
+  https://zakk0610.github.io/LottoHelper/demo/?openExternalBrowser=1
+
+### Phase 0（早期純掃碼手感原型）
+- **一般瀏覽器直接開啟**：
+  https://zakk0610.github.io/LottoHelper/poc/
+- **LINE 連結**：
   https://zakk0610.github.io/LottoHelper/poc/?openExternalBrowser=1
 
 > 提示：跳轉至 Chrome／Safari 開啟後，點擊選單「**加入主畫面**」即可像 App 一樣使用。

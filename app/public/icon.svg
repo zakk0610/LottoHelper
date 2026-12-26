@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <rect x="44" y="44" width="424" height="424" rx="84" fill="#1e293b" stroke="#f59e0b" stroke-width="14"/>
+  <g fill="#f8fafc">
+    <rect x="108" y="132" width="22" height="168" rx="6"/>
+    <rect x="144" y="132" width="12" height="168" rx="4"/>
+    <rect x="170" y="132" width="28" height="168" rx="6"/>
+    <rect x="212" y="132" width="14" height="168" rx="4"/>
+    <rect x="240" y="132" width="26" height="168" rx="6"/>
+    <rect x="280" y="132" width="12" height="168" rx="4"/>
+    <rect x="306" y="132" width="30" height="168" rx="6"/>
+    <rect x="350" y="132" width="14" height="168" rx="4"/>
+    <rect x="378" y="132" width="24" height="168" rx="6"/>
+  </g>
+  <rect x="82" y="210" width="348" height="10" rx="5" fill="#ef4444"/>
+  <text x="256" y="390" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="76" fill="#f59e0b">LOTTO</text>
+</svg>

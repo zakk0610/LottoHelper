@@ -1,3 +1,10 @@
 poc/.dev_cert.pem
 poc/.dev_key.pem
+app/.dev_cert.pem
+app/.dev_key.pem
 __pycache__/
+node_modules/
+app/dist/
+.env
+.env.local
+
